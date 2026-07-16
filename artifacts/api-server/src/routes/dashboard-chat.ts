@@ -7,7 +7,10 @@ import {
   recommendationsTable,
   dashboardChatMessagesTable,
 } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import {
+  openai,
+  openaiModel,
+} from "@workspace/integrations-openai-ai-server";
 import {
   ListDashboardChatMessagesResponse,
   SendDashboardChatMessageBody,
@@ -98,7 +101,7 @@ ${contextBlock}`;
 
   try {
     const stream = await openai.chat.completions.create({
-      model: "gpt-5.4",
+      model: openaiModel,
       max_completion_tokens: 8192,
       messages: [
         { role: "system", content: systemPrompt },

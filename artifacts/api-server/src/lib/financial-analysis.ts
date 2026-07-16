@@ -1,5 +1,9 @@
 import { z } from "zod/v4";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import {
+  openai,
+  openaiModel,
+  zodResponseFormat,
+} from "@workspace/integrations-openai-ai-server";
 import { logger } from "./logger";
 
 const kpiSchema = z.object({
@@ -110,13 +114,16 @@ export async function analyzeFinancialStatement(
     .join("\n\n");
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5.4",
+    model: openaiModel,
     max_completion_tokens: 8192,
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: userContent },
     ],
-    response_format: { type: "json_object" },
+    response_format: zodResponseFormat(
+      financialAnalysisResultSchema,
+      "financial_analysis",
+    ),
   });
 
   const raw = response.choices[0]?.message?.content;

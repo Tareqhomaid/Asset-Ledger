@@ -8,7 +8,10 @@ import {
   dashboardChatMessagesTable,
   chatSessionsTable,
 } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import {
+  openai,
+  openaiModel,
+} from "@workspace/integrations-openai-ai-server";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -129,7 +132,7 @@ ${contextBlock}`;
 
   try {
     const stream = await openai.chat.completions.create({
-      model: "gpt-5.4",
+      model: openaiModel,
       max_completion_tokens: 8192,
       messages: [
         { role: "system", content: systemPrompt },

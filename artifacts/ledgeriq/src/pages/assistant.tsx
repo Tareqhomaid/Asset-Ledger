@@ -21,17 +21,21 @@ function ChatPane({ session }: { session: ChatSession }) {
   const tx = translations[lang].assistantPage;
   const dateLocale = lang === 'ar' ? ar : enUS;
 
-  const { data: history } = useListSessionMessages(session.id, {
+  const { data: history, isLoading: isHistoryLoading } = useListSessionMessages(session.id, {
     query: { queryKey: getListSessionMessagesQueryKey(session.id) },
   });
 
   const { messages, setMessages, sendMessage, isTyping } = useSessionChat(session.id, history || []);
   const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const hasSyncedHistory = useRef(false);
 
   useEffect(() => {
-    if (history) setMessages(history);
-  }, [history]);
+    if (history && !hasSyncedHistory.current) {
+      setMessages(history);
+      hasSyncedHistory.current = true;
+    }
+  }, [history, setMessages]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -39,7 +43,7 @@ function ChatPane({ session }: { session: ChatSession }) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isTyping) return;
+    if (!input.trim() || isTyping || isHistoryLoading) return;
     sendMessage(input);
     setInput('');
   };
@@ -106,12 +110,12 @@ function ChatPane({ session }: { session: ChatSession }) {
             onChange={(e) => setInput(e.target.value)}
             placeholder={lang === 'ar' ? 'اسأل المساعد الذكي...' : 'Ask the AI assistant...'}
             className="w-full bg-black/20 border border-white/10 rounded-xl py-3 px-4 pl-12 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-primary transition-colors"
-            disabled={isTyping}
+            disabled={isTyping || isHistoryLoading}
             dir={lang === 'ar' ? 'rtl' : 'ltr'}
           />
           <button
             type="submit"
-            disabled={!input.trim() || isTyping}
+            disabled={!input.trim() || isTyping || isHistoryLoading}
             className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-50 disabled:bg-white/10 disabled:text-white/30 transition-colors hover:bg-primary/90"
           >
             <Send className="w-4 h-4 rtl:rotate-180" />
