@@ -1,0 +1,539 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: analyses
+    description: Financial statement analyses
+  - name: chat
+    description: AI copilot chat scoped to an analysis
+  - name: dashboard
+    description: Aggregate dashboard data
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /analyses:
+    get:
+      operationId: listAnalyses
+      tags: [analyses]
+      summary: List all analyses
+      responses:
+        "200":
+          description: List of analyses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AnalysisSummary"
+    post:
+      operationId: createAnalysis
+      tags: [analyses]
+      summary: Upload a financial statement and run AI analysis
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AnalysisUpload"
+      responses:
+        "201":
+          description: Created and analyzed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        "400":
+          description: Invalid file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /analyses/{id}:
+    get:
+      operationId: getAnalysis
+      tags: [analyses]
+      summary: Get a single analysis with full detail
+      parameters:
+        - $ref: "#/components/parameters/AnalysisId"
+      responses:
+        "200":
+          description: Analysis detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteAnalysis
+      tags: [analyses]
+      summary: Delete an analysis
+      parameters:
+        - $ref: "#/components/parameters/AnalysisId"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /analyses/{id}/chat:
+    get:
+      operationId: listChatMessages
+      tags: [chat]
+      summary: List chat messages for an analysis
+      parameters:
+        - $ref: "#/components/parameters/AnalysisId"
+      responses:
+        "200":
+          description: Chat history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: sendChatMessage
+      tags: [chat]
+      summary: Send a message to the AI copilot (streams SSE response)
+      parameters:
+        - $ref: "#/components/parameters/AnalysisId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageInput"
+      responses:
+        "200":
+          description: text/event-stream of assistant tokens
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dashboard/chat/sessions:
+    get:
+      operationId: listChatSessions
+      tags: [dashboard]
+      summary: List all chat sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatSession"
+    post:
+      operationId: createChatSession
+      tags: [dashboard]
+      summary: Create a new chat session
+      responses:
+        "201":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatSession"
+
+  /dashboard/chat/sessions/{sessionId}:
+    delete:
+      operationId: deleteChatSession
+      tags: [dashboard]
+      summary: Delete a chat session and its messages
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard/chat/sessions/{sessionId}/messages:
+    get:
+      operationId: listSessionMessages
+      tags: [dashboard]
+      summary: List messages for a session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+
+  /dashboard/chat/sessions/{sessionId}/chat:
+    post:
+      operationId: sendSessionChatMessage
+      tags: [dashboard]
+      summary: Send a message in a session (streams SSE)
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageInput"
+      responses:
+        "200":
+          description: text/event-stream of assistant tokens
+
+  /dashboard/chat:
+    get:
+      operationId: listDashboardChatMessages
+      tags: [dashboard]
+      summary: List global assistant chat messages
+      responses:
+        "200":
+          description: Chat history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+    post:
+      operationId: sendDashboardChatMessage
+      tags: [dashboard]
+      summary: Send a message to the global AI assistant (streams SSE response)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageInput"
+      responses:
+        "200":
+          description: text/event-stream of assistant tokens
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Aggregate stats across all analyses
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+components:
+  parameters:
+    AnalysisId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    AnalysisUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        goal:
+          type: string
+          description: Optional user-stated analysis goal (e.g. "prepare for a loan application")
+      required:
+        - file
+
+    Kpi:
+      type: object
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        value:
+          type: string
+        rawValue:
+          type: ["number", "null"]
+        delta:
+          type: ["number", "null"]
+        trend:
+          type: string
+          enum: [up, down, flat]
+        category:
+          type: string
+          enum: [profitability, liquidity, leverage, efficiency]
+      required:
+        - id
+        - label
+        - value
+        - rawValue
+        - delta
+        - trend
+        - category
+
+    Recommendation:
+      type: object
+      properties:
+        id:
+          type: integer
+        priority:
+          type: string
+          enum: [high, medium, low]
+        title:
+          type: string
+        description:
+          type: string
+        impact:
+          type: ["string", "null"]
+      required:
+        - id
+        - priority
+        - title
+        - description
+        - impact
+
+    MonthlyMetric:
+      type: object
+      properties:
+        id:
+          type: integer
+        month:
+          type: string
+        revenue:
+          type: number
+        expenses:
+          type: number
+        profit:
+          type: number
+      required:
+        - id
+        - month
+        - revenue
+        - expenses
+        - profit
+
+    RadarMetric:
+      type: object
+      properties:
+        id:
+          type: integer
+        axis:
+          type: string
+          enum: [profitability, liquidity, leverage, efficiency, growth, risk]
+        score:
+          type: number
+      required:
+        - id
+        - axis
+        - score
+
+    ChatSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - createdAt
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - role
+        - content
+        - createdAt
+
+    ChatMessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+      required:
+        - content
+
+    AnalysisSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        fileName:
+          type: string
+        companyName:
+          type: ["string", "null"]
+        periodLabel:
+          type: ["string", "null"]
+        currency:
+          type: ["string", "null"]
+        healthScore:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [processing, completed, failed]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - fileName
+        - companyName
+        - periodLabel
+        - currency
+        - healthScore
+        - status
+        - createdAt
+
+    Analysis:
+      allOf:
+        - $ref: "#/components/schemas/AnalysisSummary"
+        - type: object
+          properties:
+            summary:
+              type: ["string", "null"]
+            errorMessage:
+              type: ["string", "null"]
+            kpis:
+              type: array
+              items:
+                $ref: "#/components/schemas/Kpi"
+            recommendations:
+              type: array
+              items:
+                $ref: "#/components/schemas/Recommendation"
+            monthlyMetrics:
+              type: array
+              items:
+                $ref: "#/components/schemas/MonthlyMetric"
+            radarMetrics:
+              type: array
+              items:
+                $ref: "#/components/schemas/RadarMetric"
+          required:
+            - summary
+            - errorMessage
+            - kpis
+            - recommendations
+            - monthlyMetrics
+            - radarMetrics
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalAnalyses:
+          type: integer
+        averageHealthScore:
+          type: ["number", "null"]
+        latestAnalysis:
+          oneOf:
+            - $ref: "#/components/schemas/AnalysisSummary"
+            - type: "null"
+        healthScoreTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              analysisId:
+                type: integer
+              label:
+                type: string
+              healthScore:
+                type: ["integer", "null"]
+              createdAt:
+                type: string
+                format: date-time
+            required:
+              - analysisId
+              - label
+              - healthScore
+              - createdAt
+      required:
+        - totalAnalyses
+        - averageHealthScore
+        - latestAnalysis
+        - healthScoreTrend
